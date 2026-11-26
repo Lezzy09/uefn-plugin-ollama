@@ -71,6 +71,41 @@ def test_live_stats_skips_ps_while_generating() -> None:
     assert out["models"][0]["name"] == "qwen3.8:latest"
 
 
+VM_STAT = """Mach Virtual Memory Statistics: (page size of 16384 bytes)
+Pages free:                               10000.
+Pages active:                            200000.
+Pages inactive:                           20000.
+Pages speculative:                         2768.
+Pages wired down:                         90000.
+"""
+
+
+def test_mac_ram_from_sysctl_and_vm_stat(monkeypatch) -> None:
+    out = stats._mem_mac(memsize="17179869184\n", vm_stat=VM_STAT)
+    free = 16384 * (10000 + 20000 + 2768)
+    assert out["ram_total"] == 17179869184
+    assert out["ram_used"] == 17179869184 - free
+    assert 0 < out["ram_pct"] < 100
+    monkeypatch.setattr(stats.os, "getloadavg", lambda: (2.0, 1.0, 1.0), raising=False)
+    monkeypatch.setattr(stats.os, "cpu_count", lambda: 8)
+    assert stats._cpu_mac() == 25.0
+
+
+def test_mac_finds_the_ollama_app_cli(monkeypatch) -> None:
+    import shutil
+    import sys
+
+    try:
+        from . import local
+    except ImportError:
+        import local
+    want = "/Applications/Ollama.app/Contents/Resources/ollama"
+    monkeypatch.setattr(sys, "platform", "darwin")
+    monkeypatch.setattr(shutil, "which", lambda _name: None)
+    monkeypatch.setattr(local.os.path, "isfile", lambda p: p == want)
+    assert local.ollama_bin() == want
+
+
 if __name__ == "__main__":
     test_live_stats_shape()
     test_hidden_popen_hides_windows_console()

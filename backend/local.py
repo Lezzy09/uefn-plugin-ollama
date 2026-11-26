@@ -6,6 +6,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import threading
 import time
 from pathlib import Path
@@ -92,6 +93,16 @@ def ollama_bin() -> str:
             r"C:\Program Files\Ollama\ollama.exe",
         ):
             if cand and os.path.isfile(cand):
+                return cand
+    if sys.platform == "darwin":
+        # An app started from Finder has no Homebrew on PATH; Ollama.app bundles its CLI.
+        for cand in (
+            "/Applications/Ollama.app/Contents/Resources/ollama",
+            os.path.expanduser("~/Applications/Ollama.app/Contents/Resources/ollama"),
+            "/opt/homebrew/bin/ollama",
+            "/usr/local/bin/ollama",
+        ):
+            if os.path.isfile(cand):
                 return cand
     return ""
 

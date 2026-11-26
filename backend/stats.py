@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import os
 import shutil
+import re
 import subprocess
+import sys
 import time
 from typing import Any
 
@@ -80,6 +82,8 @@ def _mem() -> dict[str, Any]:
                 "ram_pct": float(stat.dwMemoryLoad),
                 "ram_label": f"{format_bytes(used)} / {format_bytes(total)}",
             }
+    if sys.platform == "darwin":
+        return _mem_mac()
     try:
         page = os.sysconf("SC_PAGE_SIZE")
         total = page * os.sysconf("SC_PHYS_PAGES")
@@ -94,6 +98,35 @@ def _mem() -> dict[str, Any]:
         }
     except (AttributeError, OSError, ValueError):
         return {"ram_total": 0, "ram_used": 0, "ram_pct": 0.0, "ram_label": "n/a"}
+
+
+def _mem_mac(memsize: str | None = None, vm_stat: str | None = None) -> dict[str, Any]:
+    """macOS has no SC_AVPHYS_PAGES: total from sysctl, available = free + inactive + speculative."""
+    try:
+        if memsize is None:
+            memsize = subprocess.check_output(["/usr/sbin/sysctl", "-n", "hw.memsize"], text=True, timeout=2)
+        if vm_stat is None:
+            vm_stat = subprocess.check_output(["/usr/bin/vm_stat"], text=True, timeout=2)
+        total = int(memsize.strip())
+        page = int((re.search(r"page size of (\d+)", vm_stat) or [0, 4096])[1])
+        pages = {m[1]: int(m[2]) for m in re.finditer(r"^Pages (free|inactive|speculative):\s+(\d+)", vm_stat, re.M)}
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return {"ram_total": 0, "ram_used": 0, "ram_pct": 0.0, "ram_label": "n/a"}
+    used = max(0, total - page * sum(pages.values()))
+    return {
+        "ram_total": total,
+        "ram_used": used,
+        "ram_pct": (100.0 * used / total) if total else 0.0,
+        "ram_label": f"{format_bytes(used)} / {format_bytes(total)}",
+    }
+
+
+def _cpu_mac() -> float:
+    # ponytail: 1-minute load average over cores, not an instant sample; host_statistics via ctypes if it lags
+    try:
+        return max(0.0, min(100.0, 100.0 * os.getloadavg()[0] / (os.cpu_count() or 1)))
+    except (AttributeError, OSError):
+        return 0.0
 
 
 def _file_ints(path: str) -> list[int]:
@@ -285,7 +318,7 @@ def live_stats(base_url: str) -> dict[str, Any]:
     """CPU / RAM / GPU + loaded Ollama models. Cheap enough to poll ~1s."""
     global _PS_CACHE
     base = normalize_ollama_base(base_url)
-    cpu = _cpu_windows() if os.name == "nt" else _cpu_linux()
+    cpu = _cpu_windows() if os.name == "nt" else _cpu_mac() if sys.platform == "darwin" else _cpu_linux()
     mem = _mem()
     busy = bool(_GENERATING)
     # Prompt-eval owns the GPU + Ollama HTTP. nvidia-smi and /api/ps hitch both.
