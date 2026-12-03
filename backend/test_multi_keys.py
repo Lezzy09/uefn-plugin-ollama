@@ -16,7 +16,10 @@ for p in _here.parents:
         sys.path.insert(0, str(cand))
         break
 
-from backend.agent.providers import _QUOTA_RE as CORE_QUOTA_RE
+try:
+    from backend.plugin_api import _QUOTA_RE as CORE_QUOTA_RE
+except ImportError:  # app older than backend.plugin_api
+    from backend.agent.providers import _QUOTA_RE as CORE_QUOTA_RE
 from ollama_provider import OllamaProvider
 from ollama_url import normalize_ollama_base
 

@@ -98,7 +98,10 @@ def _ps_quote(path: str) -> str:
 
 
 def _spawn_pull_terminal(model: str) -> dict[str, Any]:
-    from frontend.ui_web.terminal import get_terminal_manager
+    try:
+        from backend.plugin_api import get_terminal_manager
+    except ImportError:  # app older than backend.plugin_api
+        from frontend.ui_web.terminal import get_terminal_manager
 
     mgr = get_terminal_manager()
     workdir = os.getcwd()
@@ -142,7 +145,10 @@ def _kill_session(session_id: str) -> None:
     if not sid:
         return
     try:
-        from frontend.ui_web.terminal import get_terminal_manager
+        try:
+            from backend.plugin_api import get_terminal_manager
+        except ImportError:  # app older than backend.plugin_api
+            from frontend.ui_web.terminal import get_terminal_manager
 
         get_terminal_manager().kill(sid, push_close=True)
     except Exception:
@@ -195,7 +201,10 @@ def pull_status(job_id: str) -> dict[str, Any]:
         sid = str(job.get("terminal_session_id") or "")
         session = None
         try:
-            from frontend.ui_web.terminal import get_terminal_manager
+            try:
+                from backend.plugin_api import get_terminal_manager
+            except ImportError:  # app older than backend.plugin_api
+                from frontend.ui_web.terminal import get_terminal_manager
 
             session = get_terminal_manager().get_session(sid) if sid else None
         except Exception:

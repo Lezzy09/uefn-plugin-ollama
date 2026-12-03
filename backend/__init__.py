@@ -25,7 +25,10 @@ def _fetch_usage(api_key: str, **_kw: Any) -> Any:
 
 def _saved_base() -> str:
     try:
-        from backend.agent.secrets import get_key
+        try:
+            from backend.plugin_api import get_key
+        except ImportError:  # app older than backend.plugin_api
+            from backend.agent.secrets import get_key
 
         raw = get_key("ollama") or ""
     except Exception:

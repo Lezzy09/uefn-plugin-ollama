@@ -11,20 +11,35 @@ import time
 from pathlib import Path
 from typing import Any, AsyncIterator
 
-from backend.agent.multimodal_content import build_openai_user_content
+try:
+    from backend.plugin_api import build_openai_user_content
+except ImportError:  # app older than backend.plugin_api
+    from backend.agent.multimodal_content import build_openai_user_content
 try:
     from .ollama_url import ollama_openai_base_url
 except ImportError:
     from ollama_url import ollama_openai_base_url
-from backend.agent.providers.base import (
-    ProviderMessage,
-    StreamEvent,
-    StreamEventKind,
-    ToolCallRequest,
-)
-from backend.agent.providers.cache_utils import openai_system_messages, parse_openai_usage
-from backend.agent.providers.thinking import ThinkSplitter, reasoning_from_delta
-from backend.agent.providers.wait_status import clamp_percent, format_wait_status
+try:
+    from backend.plugin_api import ProviderMessage, StreamEvent, StreamEventKind, ToolCallRequest
+except ImportError:  # app older than backend.plugin_api
+    from backend.agent.providers.base import (
+        ProviderMessage,
+        StreamEvent,
+        StreamEventKind,
+        ToolCallRequest,
+    )
+try:
+    from backend.plugin_api import openai_system_messages, parse_openai_usage
+except ImportError:  # app older than backend.plugin_api
+    from backend.agent.providers.cache_utils import openai_system_messages, parse_openai_usage
+try:
+    from backend.plugin_api import ThinkSplitter, reasoning_from_delta
+except ImportError:  # app older than backend.plugin_api
+    from backend.agent.providers.thinking import ThinkSplitter, reasoning_from_delta
+try:
+    from backend.plugin_api import clamp_percent, format_wait_status
+except ImportError:  # app older than backend.plugin_api
+    from backend.agent.providers.wait_status import clamp_percent, format_wait_status
 
 # OpenAI SDK defaults read=600s — first chunk only arrives AFTER prompt eval, so a
 # fat agent prompt used to die as "Connection error" mid-eval. Keep read open-ended
@@ -85,7 +100,10 @@ def _think_extra(thinking_effort: str) -> dict[str, Any]:
     Default ``none`` so qwen3.6 tool-calls like OpenAI instead of thinking
     first and stopping.
     """
-    from backend.agent.thinking_effort import normalize_thinking_effort
+    try:
+        from backend.plugin_api import normalize_thinking_effort
+    except ImportError:  # app older than backend.plugin_api
+        from backend.agent.thinking_effort import normalize_thinking_effort
 
     effort = normalize_thinking_effort(thinking_effort)
     if effort in ("", "off"):
@@ -108,7 +126,10 @@ def _num_ctx(base_url: str, model: str) -> int | None:
         reported = 0
     if reported <= 0:
         try:
-            from backend.agent.model_fetch import get_model_info
+            try:
+                from backend.plugin_api import get_model_info
+            except ImportError:  # app older than backend.plugin_api
+                from backend.agent.model_fetch import get_model_info
 
             info = get_model_info("ollama", model)
             if info and info.context_limit:
@@ -288,7 +309,10 @@ def _pinned_num_ctx(base_url: str, model: str, model_max: int) -> int:
             chosen = saved
         else:
             try:
-                from backend.agent.context_memory import epoch_num_ctx
+                try:
+                    from backend.plugin_api import epoch_num_ctx
+                except ImportError:  # app older than backend.plugin_api
+                    from backend.agent.context_memory import epoch_num_ctx
 
                 chosen = epoch_num_ctx(max_ctx)
             except Exception:

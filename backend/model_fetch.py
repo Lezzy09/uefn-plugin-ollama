@@ -11,7 +11,10 @@ from dataclasses import fields
 from pathlib import Path
 from typing import Any
 
-from backend.agent.model_fetch import ModelInfo, _cache_put
+try:
+    from backend.plugin_api import ModelInfo, _cache_put
+except ImportError:  # app older than backend.plugin_api
+    from backend.agent.model_fetch import ModelInfo, _cache_put
 
 _log = logging.getLogger(__name__)
 _CACHE_MAX = 512
@@ -272,13 +275,19 @@ def model_from_show(
 
 def _publish_host_catalog(models: list[ModelInfo]) -> None:
     try:
-        from backend.agent.model_fetch import _cache_provider_models
+        try:
+            from backend.plugin_api import _cache_provider_models
+        except ImportError:  # app older than backend.plugin_api
+            from backend.agent.model_fetch import _cache_provider_models
 
         _cache_provider_models("ollama", models)
     except Exception:
         pass
     try:
-        from frontend.ui_web import panel_api as _pa
+        try:
+            from backend.plugin_api import panel_api as _pa
+        except ImportError:  # app older than backend.plugin_api
+            from frontend.ui_web import panel_api as _pa
 
         _pa._model_cache["ollama"] = list(models)
         _pa._save_model_cache_to_disk()

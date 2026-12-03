@@ -45,7 +45,10 @@ def clamp_num_ctx(value: int, max_ctx: int) -> int:
 
 def _prefs() -> dict[str, Any]:
     try:
-        from frontend.ui_web.plugin_host_api import prefs_plugin_get
+        try:
+            from backend.plugin_api import prefs_plugin_get
+        except ImportError:  # app older than backend.plugin_api
+            from frontend.ui_web.plugin_host_api import prefs_plugin_get
 
         return dict(prefs_plugin_get("ollama") or {})
     except Exception:
@@ -53,7 +56,10 @@ def _prefs() -> dict[str, Any]:
 
 
 def _save(prefs: dict[str, Any]) -> None:
-    from frontend.ui_web.plugin_host_api import prefs_plugin_set
+    try:
+        from backend.plugin_api import prefs_plugin_set
+    except ImportError:  # app older than backend.plugin_api
+        from frontend.ui_web.plugin_host_api import prefs_plugin_set
 
     prefs_plugin_set("ollama", prefs)
 
@@ -135,7 +141,10 @@ def saved_opt(model: str, opt_id: str) -> Any:
 
 def _api_show(model: str) -> dict[str, Any]:
     try:
-        from backend.agent.secrets import get_key
+        try:
+            from backend.plugin_api import get_key
+        except ImportError:  # app older than backend.plugin_api
+            from backend.agent.secrets import get_key
 
         from .model_fetch import ollama_model_info
         from .ollama_url import normalize_ollama_base

@@ -50,7 +50,10 @@ class _Msg:
 
 
 def test_pin_matches_host_high_water():
-    from backend.agent.context_memory import epoch_num_ctx
+    try:
+        from backend.plugin_api import epoch_num_ctx
+    except ImportError:  # app older than backend.plugin_api
+        from backend.agent.context_memory import epoch_num_ctx
 
     clear_num_ctx_ratchet()
     pinned = _pinned_num_ctx("http://localhost:11434", "m", 32_768)
